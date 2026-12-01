@@ -1,0 +1,13 @@
+let g: int = 50;
+
+func inner(): int {
+    return g;
+}
+
+func outer(): int {
+    return inner();
+}
+
+func main() {
+    print(outer());
+}

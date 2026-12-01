@@ -22,12 +22,86 @@ namespace SharkSharp.Parser
 
         /// <summary>
         /// Разбирает всю программу и возвращает корневой узел AST.
+        /// Соответствует правилу EBNF: program
         /// </summary>
         public ProgramNode ParseProgram()
         {
+            List<Declaration> declarations = new List<Declaration>();
+            while (this.IsAtDeclaration())
+            {
+                declarations.Add(this.ParseDeclaration());
+            }
+
             MainFunctionDeclaration mainFunc = this.ParseMainFunction();
             this.Match(TokenType.Eof);
-            return new ProgramNode(mainFunc);
+            return new ProgramNode(declarations, mainFunc);
+        }
+
+        private Declaration ParseDeclaration()
+        {
+            if (this.Peek().Type == TokenType.Let)
+            {
+                return this.ParseVariableDeclaration();
+            }
+
+            return this.ParseFunctionDeclaration();
+        }
+
+        private FunctionDeclaration ParseFunctionDeclaration()
+        {
+            this.Match(TokenType.Func);
+            Token name = this.Match(TokenType.Identifier);
+            this.Match(TokenType.LeftParen);
+
+            List<Parameter> parameters = new List<Parameter>();
+            if (this.Peek().Type != TokenType.RightParen)
+            {
+                parameters = this.ParseParameterList();
+            }
+
+            this.Match(TokenType.RightParen);
+
+            if (this.Peek().Type == TokenType.Colon)
+            {
+                this.Advance();
+                this.Match(TokenType.Int);
+            }
+
+            BlockStatement body = this.ParseBlock();
+            return new FunctionDeclaration(name.Lexeme, parameters, body);
+        }
+
+        private List<Parameter> ParseParameterList()
+        {
+            List<Parameter> parameters = new List<Parameter>();
+            parameters.Add(this.ParseParameter());
+            while (this.Peek().Type == TokenType.Comma)
+            {
+                this.Advance();
+                parameters.Add(this.ParseParameter());
+            }
+
+            return parameters;
+        }
+
+        private Parameter ParseParameter()
+        {
+            Token name = this.Match(TokenType.Identifier);
+            this.Match(TokenType.Colon);
+            this.Match(TokenType.Int);
+            return new Parameter(name.Lexeme);
+        }
+
+        private VariableDeclaration ParseVariableDeclaration()
+        {
+            this.Match(TokenType.Let);
+            Token name = this.Match(TokenType.Identifier);
+            this.Match(TokenType.Colon);
+            this.Match(TokenType.Int);
+            this.Match(TokenType.Assign);
+            Expression initializer = this.ParseExpression();
+            this.Match(TokenType.Semicolon);
+            return new VariableDeclaration(name.Lexeme, initializer);
         }
 
         private MainFunctionDeclaration ParseMainFunction()
@@ -65,9 +139,66 @@ namespace SharkSharp.Parser
                 return this.ParsePrintCall();
             }
 
+            if (this.Peek().Type == TokenType.Return)
+            {
+                return this.ParseReturnStatement();
+            }
+
+            if (this.Peek().Type == TokenType.Let)
+            {
+                return this.ParseLocalVariableStatement();
+            }
+
+            if (this.Peek().Type == TokenType.Identifier)
+            {
+                int savedPosition = this.position;
+                this.Advance();
+                if (this.Peek().Type == TokenType.Assign)
+                {
+                    this.position = savedPosition;
+                    return this.ParseAssignmentStatement();
+                }
+
+                this.position = savedPosition;
+            }
+
             Expression expr = this.ParseExpression();
             this.Match(TokenType.Semicolon);
             return new ExpressionStatement(expr);
+        }
+
+        private Statement ParseLocalVariableStatement()
+        {
+            this.Match(TokenType.Let);
+            Token name = this.Match(TokenType.Identifier);
+            this.Match(TokenType.Colon);
+            this.Match(TokenType.Int);
+            this.Match(TokenType.Assign);
+            Expression initializer = this.ParseExpression();
+            this.Match(TokenType.Semicolon);
+            return new VariableStatement(name.Lexeme, initializer);
+        }
+
+        private ReturnStatement ParseReturnStatement()
+        {
+            this.Match(TokenType.Return);
+            Expression? value = null;
+            if (this.Peek().Type != TokenType.Semicolon)
+            {
+                value = this.ParseExpression();
+            }
+
+            this.Match(TokenType.Semicolon);
+            return new ReturnStatement(value);
+        }
+
+        private Statement ParseAssignmentStatement()
+        {
+            Token name = this.Match(TokenType.Identifier);
+            this.Match(TokenType.Assign);
+            Expression value = this.ParseExpression();
+            this.Match(TokenType.Semicolon);
+            return new AssignmentStatement(name.Lexeme, value);
         }
 
         private PrintStatement ParsePrintCall()
@@ -82,7 +213,25 @@ namespace SharkSharp.Parser
 
         private Expression ParseExpression()
         {
-            return this.ParseAdditiveExpression();
+            return this.ParseAssignmentExpression();
+        }
+
+        private Expression ParseAssignmentExpression()
+        {
+            Expression left = this.ParseAdditiveExpression();
+            if (this.Peek().Type == TokenType.Assign)
+            {
+                this.Advance();
+                Expression right = this.ParseAssignmentExpression();
+                if (left is VariableReferenceExpression varRef)
+                {
+                    return new AssignmentExpression(varRef.Name, right);
+                }
+
+                throw new ParseException("Левая часть присваивания должна быть идентификатором", new SourcePosition(0, 0));
+            }
+
+            return left;
         }
 
         private Expression ParseAdditiveExpression()
@@ -142,10 +291,16 @@ namespace SharkSharp.Parser
 
             if (current.Type == TokenType.Identifier)
             {
-                return this.ParseFunctionCall();
+                if (this.position + 1 < this.tokens.Count && this.tokens[this.position + 1].Type == TokenType.LeftParen)
+                {
+                    return this.ParseFunctionCall();
+                }
+
+                this.Advance();
+                return new VariableReferenceExpression(current.Lexeme);
             }
 
-            throw new ParseException($"Ожидалось число, скобка или функция, но встречено '{current.Lexeme}'", new SourcePosition(current.Line, current.Column));
+            throw new ParseException($"Ожидалось число, скобка или идентификатор, но встречено '{current.Lexeme}'", new SourcePosition(current.Line, current.Column));
         }
 
         private FunctionCallExpression ParseFunctionCall()
@@ -173,6 +328,29 @@ namespace SharkSharp.Parser
             }
 
             return arguments;
+        }
+
+        private bool IsAtDeclaration()
+        {
+            if (this.IsAtEnd())
+            {
+                return false;
+            }
+
+            if (this.Peek().Type == TokenType.Let)
+            {
+                return true;
+            }
+
+            if (this.Peek().Type == TokenType.Func)
+            {
+                if (this.position + 1 < this.tokens.Count && this.tokens[this.position + 1].Lexeme != "main")
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private Token Peek()

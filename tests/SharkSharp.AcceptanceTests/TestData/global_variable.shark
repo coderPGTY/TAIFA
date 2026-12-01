@@ -1,0 +1,9 @@
+let global_x: int = 100;
+
+func get_x(): int {
+    global_x;
+}
+
+func main() {
+    print(get_x());
+}

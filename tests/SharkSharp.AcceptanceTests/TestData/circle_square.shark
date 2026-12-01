@@ -1,0 +1,8 @@
+func circle_area(r: int): int {
+    3 * r * r;
+}
+
+func main() {
+    let r: int = readInt();
+    print(circle_area(r));
+}

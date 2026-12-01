@@ -1,0 +1,9 @@
+func rect_area(width: int, height: int): int {
+    width * height;
+}
+
+func main() {
+    let w: int = readInt();
+    let h: int = readInt();
+    print(rect_area(w, h));
+}

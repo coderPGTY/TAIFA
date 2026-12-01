@@ -1,0 +1,17 @@
+func distance_squared(x1: int, y1: int, x2: int, y2: int): int {
+    let dx: int = x2 - x1;
+    let dy: int = y2 - y1;
+    dx * dx + dy * dy;
+}
+
+func main() {
+    let x1: int = readInt();
+    let y1: int = readInt();
+    let x2: int = readInt();
+    let y2: int = readInt();
+    let x3: int = readInt();
+    let y3: int = readInt();
+    print(distance_squared(x1, y1, x2, y2));
+    print(distance_squared(x2, y2, x3, y3));
+    print(distance_squared(x3, y3, x1, y1));
+}

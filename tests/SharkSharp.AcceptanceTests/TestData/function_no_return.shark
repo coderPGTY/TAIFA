@@ -1,0 +1,7 @@
+func square(x: int): int {
+    x * x;
+}
+
+func main() {
+    print(square(5));
+}

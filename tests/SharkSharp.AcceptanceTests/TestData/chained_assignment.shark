@@ -1,0 +1,9 @@
+func main() {
+    let a: int = 0;
+    let b: int = 0;
+    let c: int = 0;
+    a = b = c = 42;
+    print(a);
+    print(b);
+    print(c);
+}

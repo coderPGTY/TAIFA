@@ -28,8 +28,8 @@ namespace SharkSharp.Parser.UnitTests
         public static TheoryData<string, string> ErrorProgramData => new TheoryData<string, string>
         {
             { "func main() { 42 }", "Ожидался токен Semicolon" },
-            { "func test() { }", "Точкой входа должна быть функция 'main'" },
-            { "func main() { ( }", "Ожидалось число, скобка или функция" },
+            { "func test() { }", "Ожидался токен Func, но встречен Eof" },
+            { "func main() { ( }", "Ожидалось число, скобка или идентификатор" },
         };
 
         [Theory]
@@ -78,7 +78,6 @@ namespace SharkSharp.Parser.UnitTests
             ExpressionStatement exprStmt = (ExpressionStatement)ast.MainFunction.Body.Statements[0];
             BinaryExpression root = Assert.IsType<BinaryExpression>(exprStmt.Expression);
 
-            // Корень должен быть сложением: 10 + (2 * 3)
             Assert.Equal(TokenType.Plus, root.Operator);
             Assert.IsType<IntegerLiteralExpression>(root.Left);
             Assert.IsType<BinaryExpression>(root.Right);
@@ -99,10 +98,9 @@ namespace SharkSharp.Parser.UnitTests
             ExpressionStatement exprStmt = (ExpressionStatement)ast.MainFunction.Body.Statements[0];
             BinaryExpression root = Assert.IsType<BinaryExpression>(exprStmt.Expression);
 
-            // Должно быть (10 - 3) - 2, а не 10 - (3 - 2)
             Assert.Equal(TokenType.Minus, root.Operator);
-            Assert.IsType<BinaryExpression>(root.Left);  // (10 - 3)
-            Assert.IsType<IntegerLiteralExpression>(root.Right);  // 2
+            Assert.IsType<BinaryExpression>(root.Left);
+            Assert.IsType<IntegerLiteralExpression>(root.Right);
         }
 
         [Fact]
@@ -130,6 +128,67 @@ namespace SharkSharp.Parser.UnitTests
             Assert.IsType<ExpressionStatement>(ast.MainFunction.Body.Statements[0]);
             Assert.IsType<ExpressionStatement>(ast.MainFunction.Body.Statements[1]);
             Assert.IsType<PrintStatement>(ast.MainFunction.Body.Statements[2]);
+        }
+
+        [Fact]
+        public void ParseProgram_VariableDeclaration_BuildsVariableNode()
+        {
+            string source = "let x: int = 42; func main() { }";
+            Lexer lexer = new Lexer(source);
+            List<Token> tokens = lexer.Tokenize();
+            Parser parser = new Parser(tokens);
+            ProgramNode ast = parser.ParseProgram();
+            Assert.Single(ast.Declarations);
+            Assert.IsType<VariableDeclaration>(ast.Declarations[0]);
+        }
+
+        [Fact]
+        public void ParseProgram_FunctionDeclaration_BuildsFunctionNode()
+        {
+            string source = "func add(a: int, b: int): int { return a + b; } func main() { }";
+            Lexer lexer = new Lexer(source);
+            List<Token> tokens = lexer.Tokenize();
+            Parser parser = new Parser(tokens);
+            ProgramNode ast = parser.ParseProgram();
+            Assert.Single(ast.Declarations);
+            FunctionDeclaration func = Assert.IsType<FunctionDeclaration>(ast.Declarations[0]);
+            Assert.Equal("add", func.Name);
+            Assert.Equal(2, func.Parameters.Count);
+        }
+
+        [Fact]
+        public void ParseProgram_AssignmentStatement_BuildsAssignmentNode()
+        {
+            string source = "func main() { let x: int = 0; x = 42; }";
+            Lexer lexer = new Lexer(source);
+            List<Token> tokens = lexer.Tokenize();
+            Parser parser = new Parser(tokens);
+            ProgramNode ast = parser.ParseProgram();
+            Statement second = ast.MainFunction.Body.Statements[1];
+            Assert.IsType<AssignmentStatement>(second);
+        }
+
+        [Fact]
+        public void ParseProgram_ReturnStatement_BuildsReturnNode()
+        {
+            string source = "func main() { return 42; }";
+            Lexer lexer = new Lexer(source);
+            List<Token> tokens = lexer.Tokenize();
+            Parser parser = new Parser(tokens);
+            ProgramNode ast = parser.ParseProgram();
+            Assert.IsType<ReturnStatement>(ast.MainFunction.Body.Statements[0]);
+        }
+
+        [Fact]
+        public void ParseProgram_VariableReference_BuildsVariableReferenceNode()
+        {
+            string source = "func main() { let x: int = 5; print(x); }";
+            Lexer lexer = new Lexer(source);
+            List<Token> tokens = lexer.Tokenize();
+            Parser parser = new Parser(tokens);
+            ProgramNode ast = parser.ParseProgram();
+            PrintStatement print = Assert.IsType<PrintStatement>(ast.MainFunction.Body.Statements[1]);
+            Assert.IsType<VariableReferenceExpression>(print.Expression);
         }
 
         [Theory]

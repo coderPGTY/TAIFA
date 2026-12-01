@@ -26,6 +26,7 @@ namespace SharkSharp.Cli
             }
 
             string filePath = args[0];
+
             if (!File.Exists(filePath))
             {
                 Console.Error.WriteLine($"Ошибка: файл '{filePath}' не найден.");

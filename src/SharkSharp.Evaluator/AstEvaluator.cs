@@ -10,16 +10,21 @@ namespace SharkSharp.Evaluator
     /// <summary>
     /// Интерпретатор AST, выполняющий вычисления стековым методом.
     /// Делегирует ввод-вывод через интерфейс IEnvironment.
+    /// Поддерживает переменные, функции и лексические области видимости.
     /// </summary>
     public class AstEvaluator : IAstVisitor
     {
         private readonly Stack<long> stack;
         private readonly IEnvironment env;
+        private readonly Scope globalScope;
+        private Scope currentScope;
 
         public AstEvaluator(IEnvironment env)
         {
             this.stack = new Stack<long>();
             this.env = env;
+            this.globalScope = new Scope();
+            this.currentScope = this.globalScope;
         }
 
         /// <summary>
@@ -70,8 +75,66 @@ namespace SharkSharp.Evaluator
 
             arguments.Reverse();
 
-            long result = this.EvaluateBuiltin(node.Name, arguments);
-            this.stack.Push(result);
+            if (IsBuiltinFunction(node.Name))
+            {
+                long result = this.EvaluateBuiltin(node.Name, arguments);
+                this.stack.Push(result);
+                return;
+            }
+
+            FunctionDeclaration? funcDecl = this.currentScope.GetFunction(node.Name);
+            if (funcDecl == null)
+            {
+                throw new ParseException($"Неизвестная функция '{node.Name}'", new SourcePosition(0, 0));
+            }
+
+            if (funcDecl.Parameters.Count != arguments.Count)
+            {
+                throw new ParseException(
+                    $"Функция '{node.Name}' ожидает {funcDecl.Parameters.Count} аргументов, получено {arguments.Count}",
+                    new SourcePosition(0, 0));
+            }
+
+            Scope callScope = new Scope(this.globalScope);
+            for (int i = 0; i < funcDecl.Parameters.Count; i++)
+            {
+                callScope.DefineVariable(funcDecl.Parameters[i].Name, arguments[i]);
+            }
+
+            Scope previousScope = this.currentScope;
+            this.currentScope = callScope;
+
+            try
+            {
+                funcDecl.Body.Accept(this);
+            }
+            catch (ReturnException ret)
+            {
+                this.currentScope = previousScope;
+                this.stack.Push(ret.Value ?? 0);
+                return;
+            }
+
+            this.currentScope = previousScope;
+
+            if (this.stack.Count == 0)
+            {
+                this.stack.Push(0);
+            }
+        }
+
+        public void VisitVariableReference(VariableReferenceExpression node)
+        {
+            long value = this.currentScope.GetVariable(node.Name);
+            this.stack.Push(value);
+        }
+
+        public void VisitAssignmentExpression(AssignmentExpression node)
+        {
+            node.Value.Accept(this);
+            long value = this.stack.Pop();
+            this.currentScope.SetVariable(node.Name, value);
+            this.stack.Push(value);
         }
 
         public void VisitExpressionStatement(ExpressionStatement node)
@@ -87,6 +150,32 @@ namespace SharkSharp.Evaluator
             this.stack.Push(value);
         }
 
+        public void VisitReturn(ReturnStatement node)
+        {
+            long? value = null;
+            if (node.Value != null)
+            {
+                node.Value.Accept(this);
+                value = this.stack.Pop();
+            }
+
+            throw new ReturnException(value);
+        }
+
+        public void VisitVariableStatement(VariableStatement node)
+        {
+            node.Initializer.Accept(this);
+            long value = this.stack.Pop();
+            this.currentScope.DefineVariable(node.Name, value);
+        }
+
+        public void VisitAssignmentStatement(AssignmentStatement node)
+        {
+            node.Value.Accept(this);
+            long value = this.stack.Pop();
+            this.currentScope.SetVariable(node.Name, value);
+        }
+
         public void VisitBlock(BlockStatement node)
         {
             foreach (Statement statement in node.Statements)
@@ -100,9 +189,36 @@ namespace SharkSharp.Evaluator
             node.Body.Accept(this);
         }
 
+        public void VisitFunctionDeclaration(FunctionDeclaration node)
+        {
+            this.globalScope.DefineFunction(node.Name, node);
+        }
+
+        public void VisitParameter(Parameter node)
+        {
+            // Параметры обрабатываются при вызове функции
+        }
+
+        public void VisitVariableDeclaration(VariableDeclaration node)
+        {
+            node.Initializer.Accept(this);
+            long value = this.stack.Pop();
+            this.globalScope.DefineVariable(node.Name, value);
+        }
+
         public void VisitProgram(ProgramNode node)
         {
+            foreach (Declaration decl in node.Declarations)
+            {
+                decl.Accept(this);
+            }
+
             node.MainFunction.Accept(this);
+        }
+
+        private static bool IsBuiltinFunction(string name)
+        {
+            return name is "readInt" or "abs" or "min" or "max";
         }
 
         private long EvaluateBuiltin(string functionName, List<long> arguments)
@@ -122,6 +238,7 @@ namespace SharkSharp.Evaluator
                     }
 
                     return parsedValue;
+
                 case "abs":
                     if (arguments.Count != 1)
                     {
@@ -129,20 +246,35 @@ namespace SharkSharp.Evaluator
                     }
 
                     return Math.Abs(arguments[0]);
+
                 case "min":
-                    if (arguments.Count != 2)
+                    if (arguments.Count < 2)
                     {
-                        throw new ParseException("Функция min принимает ровно 2 аргумента", new SourcePosition(0, 0));
+                        throw new ParseException("Функция min принимает минимум 2 аргумента", new SourcePosition(0, 0));
                     }
 
-                    return Math.Min(arguments[0], arguments[1]);
+                    long minVal = arguments[0];
+                    for (int i = 1; i < arguments.Count; i++)
+                    {
+                        minVal = Math.Min(minVal, arguments[i]);
+                    }
+
+                    return minVal;
+
                 case "max":
-                    if (arguments.Count != 2)
+                    if (arguments.Count < 2)
                     {
-                        throw new ParseException("Функция max принимает ровно 2 аргумента", new SourcePosition(0, 0));
+                        throw new ParseException("Функция max принимает минимум 2 аргумента", new SourcePosition(0, 0));
                     }
 
-                    return Math.Max(arguments[0], arguments[1]);
+                    long maxVal = arguments[0];
+                    for (int i = 1; i < arguments.Count; i++)
+                    {
+                        maxVal = Math.Max(maxVal, arguments[i]);
+                    }
+
+                    return maxVal;
+
                 default:
                     throw new ParseException($"Неизвестная функция '{functionName}'", new SourcePosition(0, 0));
             }
