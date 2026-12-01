@@ -66,6 +66,72 @@ namespace SharkSharp.Parser.UnitTests
             Assert.IsType<PrintStatement>(statement);
         }
 
+        [Fact]
+        public void ParseProgram_MultiplicativeHasHigherPriorityThanAdditive()
+        {
+            string source = "func main() { 10 + 2 * 3; }";
+            Lexer lexer = new Lexer(source);
+            List<Token> tokens = lexer.Tokenize();
+            Parser parser = new Parser(tokens);
+
+            ProgramNode ast = parser.ParseProgram();
+            ExpressionStatement exprStmt = (ExpressionStatement)ast.MainFunction.Body.Statements[0];
+            BinaryExpression root = Assert.IsType<BinaryExpression>(exprStmt.Expression);
+
+            // Корень должен быть сложением: 10 + (2 * 3)
+            Assert.Equal(TokenType.Plus, root.Operator);
+            Assert.IsType<IntegerLiteralExpression>(root.Left);
+            Assert.IsType<BinaryExpression>(root.Right);
+
+            BinaryExpression right = (BinaryExpression)root.Right;
+            Assert.Equal(TokenType.Star, right.Operator);
+        }
+
+        [Fact]
+        public void ParseProgram_SubtractionIsLeftAssociative()
+        {
+            string source = "func main() { 10 - 3 - 2; }";
+            Lexer lexer = new Lexer(source);
+            List<Token> tokens = lexer.Tokenize();
+            Parser parser = new Parser(tokens);
+
+            ProgramNode ast = parser.ParseProgram();
+            ExpressionStatement exprStmt = (ExpressionStatement)ast.MainFunction.Body.Statements[0];
+            BinaryExpression root = Assert.IsType<BinaryExpression>(exprStmt.Expression);
+
+            // Должно быть (10 - 3) - 2, а не 10 - (3 - 2)
+            Assert.Equal(TokenType.Minus, root.Operator);
+            Assert.IsType<BinaryExpression>(root.Left);  // (10 - 3)
+            Assert.IsType<IntegerLiteralExpression>(root.Right);  // 2
+        }
+
+        [Fact]
+        public void ParseProgram_EmptyBlock_BuildsEmptyBody()
+        {
+            string source = "func main() { }";
+            Lexer lexer = new Lexer(source);
+            List<Token> tokens = lexer.Tokenize();
+            Parser parser = new Parser(tokens);
+
+            ProgramNode ast = parser.ParseProgram();
+            Assert.Empty(ast.MainFunction.Body.Statements);
+        }
+
+        [Fact]
+        public void ParseProgram_MultipleStatements_BuildsAllNodes()
+        {
+            string source = "func main() { 1; 2; print(3); }";
+            Lexer lexer = new Lexer(source);
+            List<Token> tokens = lexer.Tokenize();
+            Parser parser = new Parser(tokens);
+
+            ProgramNode ast = parser.ParseProgram();
+            Assert.Equal(3, ast.MainFunction.Body.Statements.Count);
+            Assert.IsType<ExpressionStatement>(ast.MainFunction.Body.Statements[0]);
+            Assert.IsType<ExpressionStatement>(ast.MainFunction.Body.Statements[1]);
+            Assert.IsType<PrintStatement>(ast.MainFunction.Body.Statements[2]);
+        }
+
         [Theory]
         [MemberData(nameof(ErrorProgramData))]
         public void ParseProgram_InvalidInput_ThrowsParseException(string source, string expectedMessagePart)
