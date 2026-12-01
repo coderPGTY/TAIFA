@@ -67,6 +67,30 @@ namespace SharkSharp.Parser.UnitTests
         }
 
         [Fact]
+        public void Evaluate_FunctionArgumentsEvaluatedLeftToRight()
+        {
+            string source = "func subtract(a: int, b: int): int { return a - b; } func main() { print(subtract(10, 3)); }";
+            List<long> outputs = EvaluateProgramOutputs(source);
+            Assert.Equal(new List<long> { 7 }, outputs);
+        }
+
+        [Fact]
+        public void Evaluate_FunctionWithMultipleExpressions_ReturnsLastValue()
+        {
+            string source = "func calculate(): int { 10; 20; 30; } func main() { print(calculate() + 5); }";
+            List<long> outputs = EvaluateProgramOutputs(source);
+            Assert.Equal(new List<long> { 35 }, outputs);
+        }
+
+        [Fact]
+        public void Evaluate_EmptyFunction_ReturnsZero()
+        {
+            string source = "func empty(): int { } func main() { print(empty()); }";
+            List<long> outputs = EvaluateProgramOutputs(source);
+            Assert.Equal(new List<long> { 0 }, outputs);
+        }
+
+        [Fact]
         public void Evaluate_UndefinedVariable_ThrowsParseException()
         {
             string source = "func main() { print(unknown_var); }";

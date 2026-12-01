@@ -24,6 +24,11 @@ namespace SharkSharp.Evaluator
 
         public void DefineVariable(string name, long value)
         {
+            if (this.variables.ContainsKey(name))
+            {
+                throw new ParseException($"Переменная '{name}' уже объявлена в этой области видимости", new SourcePosition(0, 0));
+            }
+
             this.variables[name] = value;
         }
 

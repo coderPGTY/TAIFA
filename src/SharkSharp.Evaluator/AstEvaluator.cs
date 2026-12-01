@@ -73,12 +73,10 @@ namespace SharkSharp.Evaluator
                 arguments.Add(this.stack.Pop());
             }
 
-            arguments.Reverse();
-
             if (IsBuiltinFunction(node.Name))
             {
-                long result = this.EvaluateBuiltin(node.Name, arguments);
-                this.stack.Push(result);
+                long builtinResult = this.EvaluateBuiltin(node.Name, arguments);
+                this.stack.Push(builtinResult);
                 return;
             }
 
@@ -104,6 +102,8 @@ namespace SharkSharp.Evaluator
             Scope previousScope = this.currentScope;
             this.currentScope = callScope;
 
+            int stackSizeBeforeCall = this.stack.Count;
+
             try
             {
                 funcDecl.Body.Accept(this);
@@ -111,16 +111,30 @@ namespace SharkSharp.Evaluator
             catch (ReturnException ret)
             {
                 this.currentScope = previousScope;
+
+                while (this.stack.Count > stackSizeBeforeCall)
+                {
+                    this.stack.Pop();
+                }
+
                 this.stack.Push(ret.Value ?? 0);
                 return;
             }
 
             this.currentScope = previousScope;
 
-            if (this.stack.Count == 0)
+            long result = 0;
+            if (this.stack.Count > stackSizeBeforeCall)
             {
-                this.stack.Push(0);
+                result = this.stack.Pop();
             }
+
+            while (this.stack.Count > stackSizeBeforeCall)
+            {
+                this.stack.Pop();
+            }
+
+            this.stack.Push(result);
         }
 
         public void VisitVariableReference(VariableReferenceExpression node)
@@ -196,7 +210,6 @@ namespace SharkSharp.Evaluator
 
         public void VisitParameter(Parameter node)
         {
-            // Параметры обрабатываются при вызове функции
         }
 
         public void VisitVariableDeclaration(VariableDeclaration node)
@@ -210,7 +223,18 @@ namespace SharkSharp.Evaluator
         {
             foreach (Declaration decl in node.Declarations)
             {
-                decl.Accept(this);
+                if (decl is FunctionDeclaration funcDecl)
+                {
+                    this.globalScope.DefineFunction(funcDecl.Name, funcDecl);
+                }
+            }
+
+            foreach (Declaration decl in node.Declarations)
+            {
+                if (decl is VariableDeclaration varDecl)
+                {
+                    varDecl.Accept(this);
+                }
             }
 
             node.MainFunction.Accept(this);
