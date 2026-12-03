@@ -28,7 +28,7 @@
     <ProjectReference Include="..\..\src\SharkSharp.Parser\SharkSharp.Parser.csproj" />
     <ProjectReference Include="..\..\src\SharkSharp.Ast\SharkSharp.Ast.csproj" />
     <ProjectReference Include="..\..\src\SharkSharp.Evaluator\SharkSharp.Evaluator.csproj" />
-    <ProjectReference Include="..\SharkSharp.Parser.UnitTests\SharkSharp.Parser.UnitTests.csproj" />
+    <ProjectReference Include="..\SharkSharp.TestHelpers\SharkSharp.TestHelpers.csproj" />
 
   </ItemGroup>
 

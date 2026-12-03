@@ -1,6 +1,8 @@
-namespace SharkSharp.Parser
+namespace SharkSharp.TestHelpers
 {
     using System.Collections.Generic;
+
+    using SharkSharp.Parser;
 
     /// <summary>
     /// Тестовый дублёр (Fake) окружения для приемочных и модульных тестов.

@@ -18,6 +18,7 @@ namespace SharkSharp.Evaluator
         private readonly IEnvironment env;
         private readonly Scope globalScope;
         private Scope currentScope;
+        private long lastValue;
 
         public AstEvaluator(IEnvironment env)
         {
@@ -25,6 +26,7 @@ namespace SharkSharp.Evaluator
             this.env = env;
             this.globalScope = new Scope();
             this.currentScope = this.globalScope;
+            this.lastValue = 0;
         }
 
         /// <summary>
@@ -33,11 +35,12 @@ namespace SharkSharp.Evaluator
         public long Evaluate(ProgramNode program)
         {
             program.Accept(this);
-            return this.stack.Count > 0 ? this.stack.Pop() : 0;
+            return this.lastValue;
         }
 
         public void VisitIntegerLiteral(IntegerLiteralExpression node)
         {
+            this.lastValue = node.Value;
             this.stack.Push(node.Value);
         }
 
@@ -47,7 +50,9 @@ namespace SharkSharp.Evaluator
             node.Right.Accept(this);
             long right = this.stack.Pop();
             long left = this.stack.Pop();
-            this.stack.Push(CheckedArithmetic(left, right, node.Operator));
+            long result = CheckedArithmetic(left, right, node.Operator);
+            this.lastValue = result;
+            this.stack.Push(result);
         }
 
         public void VisitUnary(UnaryExpression node)
@@ -56,11 +61,16 @@ namespace SharkSharp.Evaluator
             long value = this.stack.Pop();
             try
             {
-                this.stack.Push(checked(-value));
+                long result = checked(-value);
+                this.lastValue = result;
+                this.stack.Push(result);
             }
-            catch (OverflowException)
+            catch (OverflowException ex)
             {
-                throw new ParseException("Результат арифметической операции вне диапазона типа int", new SourcePosition(0, 0));
+                throw new ParseException(
+                    "Результат арифметической операции вне диапазона типа int",
+                    new SourcePosition(0, 0),
+                    ex);
             }
         }
 
@@ -73,9 +83,10 @@ namespace SharkSharp.Evaluator
                 arguments.Add(this.stack.Pop());
             }
 
-            if (IsBuiltinFunction(node.Name))
+            if (Builtins.IsBuiltin(node.Name))
             {
                 long builtinResult = this.EvaluateBuiltin(node.Name, arguments);
+                this.lastValue = builtinResult;
                 this.stack.Push(builtinResult);
                 return;
             }
@@ -117,29 +128,29 @@ namespace SharkSharp.Evaluator
                     this.stack.Pop();
                 }
 
-                this.stack.Push(ret.Value ?? 0);
+                long returnValue = ret.Value ?? this.lastValue;
+                this.lastValue = returnValue;
+                this.stack.Push(returnValue);
                 return;
             }
 
             this.currentScope = previousScope;
 
-            long result = 0;
-            if (this.stack.Count > stackSizeBeforeCall)
-            {
-                result = this.stack.Pop();
-            }
+            long result = this.lastValue;
 
             while (this.stack.Count > stackSizeBeforeCall)
             {
                 this.stack.Pop();
             }
 
+            this.lastValue = result;
             this.stack.Push(result);
         }
 
         public void VisitVariableReference(VariableReferenceExpression node)
         {
             long value = this.currentScope.GetVariable(node.Name);
+            this.lastValue = value;
             this.stack.Push(value);
         }
 
@@ -148,6 +159,7 @@ namespace SharkSharp.Evaluator
             node.Value.Accept(this);
             long value = this.stack.Pop();
             this.currentScope.SetVariable(node.Name, value);
+            this.lastValue = value;
             this.stack.Push(value);
         }
 
@@ -161,6 +173,7 @@ namespace SharkSharp.Evaluator
             node.Expression.Accept(this);
             long value = this.stack.Pop();
             this.env.WriteLine(value);
+            this.lastValue = value;
             this.stack.Push(value);
         }
 
@@ -223,33 +236,17 @@ namespace SharkSharp.Evaluator
         {
             foreach (Declaration decl in node.Declarations)
             {
-                if (decl is FunctionDeclaration funcDecl)
-                {
-                    this.globalScope.DefineFunction(funcDecl.Name, funcDecl);
-                }
-            }
-
-            foreach (Declaration decl in node.Declarations)
-            {
-                if (decl is VariableDeclaration varDecl)
-                {
-                    varDecl.Accept(this);
-                }
+                decl.Accept(this);
             }
 
             node.MainFunction.Accept(this);
-        }
-
-        private static bool IsBuiltinFunction(string name)
-        {
-            return name is "readInt" or "abs" or "min" or "max";
         }
 
         private long EvaluateBuiltin(string functionName, List<long> arguments)
         {
             switch (functionName)
             {
-                case "readInt":
+                case Builtins.ReadInt:
                     if (arguments.Count != 0)
                     {
                         throw new ParseException("Функция readInt не принимает аргументов", new SourcePosition(0, 0));
@@ -263,7 +260,7 @@ namespace SharkSharp.Evaluator
 
                     return parsedValue;
 
-                case "abs":
+                case Builtins.Abs:
                     if (arguments.Count != 1)
                     {
                         throw new ParseException("Функция abs принимает ровно 1 аргумент", new SourcePosition(0, 0));
@@ -271,7 +268,7 @@ namespace SharkSharp.Evaluator
 
                     return Math.Abs(arguments[0]);
 
-                case "min":
+                case Builtins.Min:
                     if (arguments.Count < 2)
                     {
                         throw new ParseException("Функция min принимает минимум 2 аргумента", new SourcePosition(0, 0));
@@ -285,7 +282,7 @@ namespace SharkSharp.Evaluator
 
                     return minVal;
 
-                case "max":
+                case Builtins.Max:
                     if (arguments.Count < 2)
                     {
                         throw new ParseException("Функция max принимает минимум 2 аргумента", new SourcePosition(0, 0));
@@ -323,13 +320,16 @@ namespace SharkSharp.Evaluator
                     _ => throw new ParseException("Неизвестный оператор", new SourcePosition(0, 0)),
                 };
             }
-            catch (OverflowException)
+            catch (OverflowException ex)
             {
-                throw new ParseException("Результат арифметической операции вне диапазона типа int", new SourcePosition(0, 0));
+                throw new ParseException(
+                    "Результат арифметической операции вне диапазона типа int",
+                    new SourcePosition(0, 0),
+                    ex);
             }
-            catch (DivideByZeroException)
+            catch (DivideByZeroException ex)
             {
-                throw new ParseException("Деление на ноль", new SourcePosition(0, 0));
+                throw new ParseException("Деление на ноль", new SourcePosition(0, 0), ex);
             }
         }
     }

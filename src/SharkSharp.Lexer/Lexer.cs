@@ -92,19 +92,21 @@ namespace SharkSharp.Lexer
                 {
                     this.Advance();
                     this.Advance();
+                    bool isClosed = false;
                     while (!this.IsAtEnd())
                     {
                         if (this.Peek() == '*' && this.PeekNext() == '/')
                         {
                             this.Advance();
                             this.Advance();
+                            isClosed = true;
                             break;
                         }
 
                         this.Advance();
                     }
 
-                    if (this.IsAtEnd())
+                    if (!isClosed)
                     {
                         throw new LexerException("Незакрытый блочный комментарий", this.CurrentPosition());
                     }

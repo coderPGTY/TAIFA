@@ -54,6 +54,11 @@ namespace SharkSharp.Cli
                 Console.Error.WriteLine($"Лексическая ошибка: {ex.Message}");
                 return 1;
             }
+            catch (ParseException ex) when (ex.IsSyntaxError)
+            {
+                Console.Error.WriteLine($"Синтаксическая ошибка: {ex.Message}");
+                return 1;
+            }
             catch (ParseException ex)
             {
                 Console.Error.WriteLine($"Ошибка выполнения: {ex.Message}");

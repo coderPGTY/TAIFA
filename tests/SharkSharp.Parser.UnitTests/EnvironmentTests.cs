@@ -2,7 +2,7 @@ namespace SharkSharp.Parser.UnitTests
 {
     using System.Collections.Generic;
 
-    using SharkSharp.Parser;
+    using SharkSharp.TestHelpers;
 
     using Xunit;
 

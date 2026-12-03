@@ -18,12 +18,6 @@ namespace SharkSharp.Lexer
         public LexerException(string message, SourcePosition position)
             : base($"{message} (строка {position.Line}, столбец {position.Column})")
         {
-            this.Position = position;
         }
-
-        /// <summary>
-        /// Позиция в коде, где произошла ошибка.
-        /// </summary>
-        public SourcePosition Position { get; }
     }
 }

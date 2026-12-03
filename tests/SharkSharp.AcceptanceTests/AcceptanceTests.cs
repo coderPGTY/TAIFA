@@ -9,6 +9,7 @@ namespace SharkSharp.AcceptanceTests
     using SharkSharp.Evaluator;
     using SharkSharp.Lexer;
     using SharkSharp.Parser;
+    using SharkSharp.TestHelpers;
 
     using Xunit;
 

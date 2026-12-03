@@ -24,8 +24,22 @@ namespace SharkSharp.Parser
         }
 
         /// <summary>
+        /// Инициализирует новое исключение с сообщением, позицией и внутренней причиной.
+        /// </summary>
+        public ParseException(string message, SourcePosition position, Exception innerException)
+            : base($"{message} (строка {position.Line}, столбец {position.Column})", innerException)
+        {
+            this.Position = position;
+        }
+
+        /// <summary>
         /// Позиция в коде, где произошла ошибка.
         /// </summary>
         public SourcePosition Position { get; }
+
+        /// <summary>
+        /// Признак синтаксической ошибки (в отличие от ошибки выполнения).
+        /// </summary>
+        public bool IsSyntaxError { get; init; }
     }
 }

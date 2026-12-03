@@ -1,5 +1,4 @@
 <Solution>
-
   <Folder Name="/src/">
     <Project Path="src/SharkSharp.Cli/SharkSharp.Cli.csproj" />
     <Project Path="src/SharkSharp.Lexer/SharkSharp.Lexer.csproj" />
@@ -7,11 +6,10 @@
     <Project Path="src/SharkSharp.Ast/SharkSharp.Ast.csproj" />
     <Project Path="src/SharkSharp.Evaluator/SharkSharp.Evaluator.csproj" />
   </Folder>
-
   <Folder Name="/tests/">
     <Project Path="tests/SharkSharp.AcceptanceTests/SharkSharp.AcceptanceTests.csproj" />
     <Project Path="tests/SharkSharp.Parser.UnitTests/SharkSharp.Parser.UnitTests.csproj" />
     <Project Path="tests/SharkSharp.UnitTests/SharkSharp.UnitTests.csproj" />
+    <Project Path="tests/SharkSharp.TestHelpers/SharkSharp.TestHelpers.csproj" />
   </Folder>
-  
 </Solution>

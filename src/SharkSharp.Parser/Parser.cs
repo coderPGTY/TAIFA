@@ -108,9 +108,12 @@ namespace SharkSharp.Parser
         {
             this.Match(TokenType.Func);
             Token name = this.Match(TokenType.Identifier);
-            if (name.Lexeme != "main")
+            if (name.Lexeme != ParserConstants.MainFunctionName)
             {
-                throw new ParseException("Точкой входа должна быть функция 'main'", new SourcePosition(name.Line, name.Column));
+                throw new ParseException(
+                    $"Точкой входа должна быть функция '{ParserConstants.MainFunctionName}'",
+                    new SourcePosition(name.Line, name.Column))
+                { IsSyntaxError = true };
             }
 
             this.Match(TokenType.LeftParen);
@@ -228,7 +231,9 @@ namespace SharkSharp.Parser
                     return new AssignmentExpression(varRef.Name, right);
                 }
 
-                throw new ParseException("Левая часть присваивания должна быть идентификатором", new SourcePosition(0, 0));
+                throw new ParseException(
+                    "Левая часть присваивания должна быть идентификатором",
+                    new SourcePosition(0, 0));
             }
 
             return left;
@@ -300,7 +305,10 @@ namespace SharkSharp.Parser
                 return new VariableReferenceExpression(current.Lexeme);
             }
 
-            throw new ParseException($"Ожидалось число, скобка или идентификатор, но встречено '{current.Lexeme}'", new SourcePosition(current.Line, current.Column));
+            throw new ParseException(
+                $"Ожидалось число, скобка или идентификатор, но встречено '{current.Lexeme}'",
+                new SourcePosition(current.Line, current.Column))
+            { IsSyntaxError = true };
         }
 
         private FunctionCallExpression ParseFunctionCall()
@@ -344,7 +352,7 @@ namespace SharkSharp.Parser
 
             if (this.Peek().Type == TokenType.Func)
             {
-                if (this.position + 1 < this.tokens.Count && this.tokens[this.position + 1].Lexeme != "main")
+                if (this.position + 1 < this.tokens.Count && this.tokens[this.position + 1].Lexeme != ParserConstants.MainFunctionName)
                 {
                     return true;
                 }
@@ -380,7 +388,10 @@ namespace SharkSharp.Parser
                 return this.Advance();
             }
 
-            throw new ParseException($"Ожидался токен {type}, но встречен {this.Peek().Type}", new SourcePosition(this.Peek().Line, this.Peek().Column));
+            throw new ParseException(
+                $"Ожидался токен {type}, но встречен {this.Peek().Type}",
+                new SourcePosition(this.Peek().Line, this.Peek().Column))
+            { IsSyntaxError = true };
         }
 
         private bool IsAtEnd()

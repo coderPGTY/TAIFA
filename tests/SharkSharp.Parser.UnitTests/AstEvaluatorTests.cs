@@ -6,10 +6,20 @@ namespace SharkSharp.Parser.UnitTests
     using SharkSharp.Evaluator;
     using SharkSharp.Lexer;
     using SharkSharp.Parser;
+    using SharkSharp.TestHelpers;
+
     using Xunit;
 
     public class AstEvaluatorTests
     {
+        public static TheoryData<string, string> ErrorProgramData => new TheoryData<string, string>
+        {
+            { "func main() { print(unknown_var); }", "unknown_var" },
+            { "func main() { unknown_var = 42; }", "unknown_var" },
+            { "func add(a: int, b: int): int { return a + b; } func main() { print(add(1)); }", "add" },
+            { "func main() { print(unknown_func()); }", "unknown_func" },
+        };
+
         [Fact]
         public void Evaluate_VariableDeclarationAndReference_ProducesCorrectValue()
         {
@@ -91,39 +101,25 @@ namespace SharkSharp.Parser.UnitTests
         }
 
         [Fact]
-        public void Evaluate_UndefinedVariable_ThrowsParseException()
+        public void Evaluate_FunctionWithLastStatementLet_ReturnsInitializer()
         {
-            string source = "func main() { print(unknown_var); }";
-            Lexer lexer = new Lexer(source);
-            List<Token> tokens = lexer.Tokenize();
-            Parser parser = new Parser(tokens);
-            ProgramNode ast = parser.ParseProgram();
-            FakeEnvironment env = new FakeEnvironment(new List<string>());
-            AstEvaluator evaluator = new AstEvaluator(env);
-
-            ParseException exception = Assert.Throws<ParseException>(() => evaluator.Evaluate(ast));
-            Assert.Contains("unknown_var", exception.Message);
+            string source = "func f(): int { let x: int = 5; } func main() { print(f()); }";
+            List<long> outputs = EvaluateProgramOutputs(source);
+            Assert.Equal(new List<long> { 5 }, outputs);
         }
 
         [Fact]
-        public void Evaluate_AssignToUndefinedVariable_ThrowsParseException()
+        public void Evaluate_FunctionWithLastStatementAssignment_ReturnsAssignedValue()
         {
-            string source = "func main() { unknown_var = 42; }";
-            Lexer lexer = new Lexer(source);
-            List<Token> tokens = lexer.Tokenize();
-            Parser parser = new Parser(tokens);
-            ProgramNode ast = parser.ParseProgram();
-            FakeEnvironment env = new FakeEnvironment(new List<string>());
-            AstEvaluator evaluator = new AstEvaluator(env);
-
-            ParseException exception = Assert.Throws<ParseException>(() => evaluator.Evaluate(ast));
-            Assert.Contains("unknown_var", exception.Message);
+            string source = "let g: int = 0; func f(): int { g = 7; } func main() { print(f()); }";
+            List<long> outputs = EvaluateProgramOutputs(source);
+            Assert.Equal(new List<long> { 7 }, outputs);
         }
 
-        [Fact]
-        public void Evaluate_WrongArgumentCount_ThrowsParseException()
+        [Theory]
+        [MemberData(nameof(ErrorProgramData))]
+        public void Evaluate_InvalidProgram_ThrowsParseException(string source, string expectedMessagePart)
         {
-            string source = "func add(a: int, b: int): int { return a + b; } func main() { print(add(1)); }";
             Lexer lexer = new Lexer(source);
             List<Token> tokens = lexer.Tokenize();
             Parser parser = new Parser(tokens);
@@ -132,22 +128,7 @@ namespace SharkSharp.Parser.UnitTests
             AstEvaluator evaluator = new AstEvaluator(env);
 
             ParseException exception = Assert.Throws<ParseException>(() => evaluator.Evaluate(ast));
-            Assert.Contains("add", exception.Message);
-        }
-
-        [Fact]
-        public void Evaluate_UnknownFunction_ThrowsParseException()
-        {
-            string source = "func main() { print(unknown_func()); }";
-            Lexer lexer = new Lexer(source);
-            List<Token> tokens = lexer.Tokenize();
-            Parser parser = new Parser(tokens);
-            ProgramNode ast = parser.ParseProgram();
-            FakeEnvironment env = new FakeEnvironment(new List<string>());
-            AstEvaluator evaluator = new AstEvaluator(env);
-
-            ParseException exception = Assert.Throws<ParseException>(() => evaluator.Evaluate(ast));
-            Assert.Contains("unknown_func", exception.Message);
+            Assert.Contains(expectedMessagePart, exception.Message);
         }
 
         [Fact]
@@ -162,17 +143,6 @@ namespace SharkSharp.Parser.UnitTests
             AstEvaluator evaluator = new AstEvaluator(env);
 
             Assert.Throws<ParseException>(() => evaluator.Evaluate(ast));
-        }
-
-        private static long EvaluateProgram(string source, List<string>? inputs = null)
-        {
-            Lexer lexer = new Lexer(source);
-            List<Token> tokens = lexer.Tokenize();
-            Parser parser = new Parser(tokens);
-            ProgramNode ast = parser.ParseProgram();
-            FakeEnvironment env = new FakeEnvironment(inputs ?? new List<string>());
-            AstEvaluator evaluator = new AstEvaluator(env);
-            return evaluator.Evaluate(ast);
         }
 
         private static List<long> EvaluateProgramOutputs(string source, List<string>? inputs = null)
