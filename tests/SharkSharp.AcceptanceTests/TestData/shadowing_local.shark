@@ -1,0 +1,11 @@
+let x: int = 100;
+
+func get_x(): int {
+    let x: int = 42;
+    x;
+}
+
+func main() {
+    print(get_x());
+    print(x);
+}

@@ -1,5 +1,0 @@
-let abs: int = 42;
-
-func main() {
-    print(abs);
-}

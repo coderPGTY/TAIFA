@@ -66,6 +66,11 @@ namespace SharkSharp.Evaluator
 
         public void DefineFunction(string name, FunctionDeclaration function)
         {
+            if (this.functions.ContainsKey(name))
+            {
+                throw new ParseException($"Функция '{name}' уже объявлена", new SourcePosition(0, 0));
+            }
+
             this.functions[name] = function;
         }
 

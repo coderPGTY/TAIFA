@@ -195,6 +195,13 @@ namespace SharkSharp.Evaluator
 
         public void VisitVariableStatement(VariableStatement node)
         {
+            if (Builtins.IsBuiltin(node.Name))
+            {
+                throw new ParseException(
+                    $"Имя '{node.Name}' зарезервировано для встроенной функции",
+                    new SourcePosition(0, 0));
+            }
+
             node.Initializer.Accept(this);
             long value = this.stack.Pop();
             this.currentScope.DefineVariable(node.Name, value);
@@ -228,6 +235,20 @@ namespace SharkSharp.Evaluator
 
         public void VisitFunctionDeclaration(FunctionDeclaration node)
         {
+            if (Builtins.IsBuiltin(node.Name))
+            {
+                throw new ParseException(
+                    $"Имя '{node.Name}' зарезервировано для встроенной функции",
+                    new SourcePosition(0, 0));
+            }
+
+            if (this.globalScope.GetFunction(node.Name) != null)
+            {
+                throw new ParseException(
+                    $"Функция '{node.Name}' уже объявлена",
+                    new SourcePosition(0, 0));
+            }
+
             this.globalScope.DefineFunction(node.Name, node);
         }
 
@@ -237,6 +258,13 @@ namespace SharkSharp.Evaluator
 
         public void VisitVariableDeclaration(VariableDeclaration node)
         {
+            if (Builtins.IsBuiltin(node.Name))
+            {
+                throw new ParseException(
+                    $"Имя '{node.Name}' зарезервировано для встроенной функции",
+                    new SourcePosition(0, 0));
+            }
+
             node.Initializer.Accept(this);
             long value = this.stack.Pop();
             this.globalScope.DefineVariable(node.Name, value);
@@ -248,7 +276,7 @@ namespace SharkSharp.Evaluator
             {
                 if (decl is FunctionDeclaration funcDecl)
                 {
-                    this.globalScope.DefineFunction(funcDecl.Name, funcDecl);
+                    funcDecl.Accept(this);
                 }
             }
 

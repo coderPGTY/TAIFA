@@ -1,0 +1,10 @@
+let my_func: int = 99;
+
+func my_func(): int {
+    42;
+}
+
+func main() {
+    print(my_func);
+    print(my_func());
+}
