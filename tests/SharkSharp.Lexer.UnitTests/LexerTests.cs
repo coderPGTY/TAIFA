@@ -5,7 +5,7 @@ using SharkSharp.Lexer;
 
 using Xunit;
 
-namespace SharkSharp.UnitTests
+namespace SharkSharp.Lexer.UnitTests
 {
     public class LexerTests
     {

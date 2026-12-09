@@ -9,7 +9,8 @@
   <Folder Name="/tests/">
     <Project Path="tests/SharkSharp.AcceptanceTests/SharkSharp.AcceptanceTests.csproj" />
     <Project Path="tests/SharkSharp.Parser.UnitTests/SharkSharp.Parser.UnitTests.csproj" />
-    <Project Path="tests/SharkSharp.UnitTests/SharkSharp.UnitTests.csproj" />
     <Project Path="tests/SharkSharp.TestHelpers/SharkSharp.TestHelpers.csproj" />
+    <Project Path="tests/SharkSharp.Evaluator.UnitTests/SharkSharp.Evaluator.UnitTests.csproj" />
+    <Project Path="tests/SharkSharp.Lexer.UnitTests/SharkSharp.Lexer.UnitTests.csproj" />
   </Folder>
 </Solution>

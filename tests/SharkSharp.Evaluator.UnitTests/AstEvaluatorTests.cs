@@ -1,4 +1,4 @@
-namespace SharkSharp.Parser.UnitTests
+namespace SharkSharp.Evaluator.UnitTests
 {
     using System.Collections.Generic;
 
