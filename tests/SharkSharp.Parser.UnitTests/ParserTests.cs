@@ -75,14 +75,14 @@ namespace SharkSharp.Parser.UnitTests
             Parser parser = new Parser(tokens);
 
             ProgramNode ast = parser.ParseProgram();
-            ExpressionStatement exprStmt = (ExpressionStatement)ast.MainFunction.Body.Statements[0];
+            ExpressionStatement exprStmt = Assert.IsType<ExpressionStatement>(ast.MainFunction.Body.Statements[0]);
             BinaryExpression root = Assert.IsType<BinaryExpression>(exprStmt.Expression);
 
             Assert.Equal(TokenType.Plus, root.Operator);
             Assert.IsType<IntegerLiteralExpression>(root.Left);
             Assert.IsType<BinaryExpression>(root.Right);
 
-            BinaryExpression right = (BinaryExpression)root.Right;
+            BinaryExpression right = Assert.IsType<BinaryExpression>(root.Right);
             Assert.Equal(TokenType.Star, right.Operator);
         }
 
@@ -95,7 +95,7 @@ namespace SharkSharp.Parser.UnitTests
             Parser parser = new Parser(tokens);
 
             ProgramNode ast = parser.ParseProgram();
-            ExpressionStatement exprStmt = (ExpressionStatement)ast.MainFunction.Body.Statements[0];
+            ExpressionStatement exprStmt = Assert.IsType<ExpressionStatement>(ast.MainFunction.Body.Statements[0]);
             BinaryExpression root = Assert.IsType<BinaryExpression>(exprStmt.Expression);
 
             Assert.Equal(TokenType.Minus, root.Operator);

@@ -114,6 +114,9 @@ namespace SharkSharp.Evaluator
             this.currentScope = callScope;
 
             int stackSizeBeforeCall = this.stack.Count;
+            long previousLastValue = this.lastValue;
+
+            this.lastValue = 0;
 
             try
             {
@@ -122,13 +125,14 @@ namespace SharkSharp.Evaluator
             catch (ReturnException ret)
             {
                 this.currentScope = previousScope;
+                this.lastValue = previousLastValue;
 
                 while (this.stack.Count > stackSizeBeforeCall)
                 {
                     this.stack.Pop();
                 }
 
-                long returnValue = ret.Value ?? this.lastValue;
+                long returnValue = ret.Value ?? 0;
                 this.lastValue = returnValue;
                 this.stack.Push(returnValue);
                 return;
@@ -213,7 +217,13 @@ namespace SharkSharp.Evaluator
 
         public void VisitMainFunction(MainFunctionDeclaration node)
         {
-            node.Body.Accept(this);
+            try
+            {
+                node.Body.Accept(this);
+            }
+            catch (ReturnException)
+            {
+            }
         }
 
         public void VisitFunctionDeclaration(FunctionDeclaration node)
@@ -236,7 +246,18 @@ namespace SharkSharp.Evaluator
         {
             foreach (Declaration decl in node.Declarations)
             {
-                decl.Accept(this);
+                if (decl is FunctionDeclaration funcDecl)
+                {
+                    this.globalScope.DefineFunction(funcDecl.Name, funcDecl);
+                }
+            }
+
+            foreach (Declaration decl in node.Declarations)
+            {
+                if (decl is VariableDeclaration varDecl)
+                {
+                    varDecl.Accept(this);
+                }
             }
 
             node.MainFunction.Accept(this);

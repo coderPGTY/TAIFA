@@ -6,5 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\SharkSharp.Parser\SharkSharp.Parser.csproj" />
+    <ProjectReference Include="..\..\src\SharkSharp.Evaluator\SharkSharp.Evaluator.csproj" />
   </ItemGroup>
 </Project>

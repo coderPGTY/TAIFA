@@ -2,10 +2,10 @@ namespace SharkSharp.TestHelpers
 {
     using System.Collections.Generic;
 
-    using SharkSharp.Parser;
+    using SharkSharp.Evaluator;
 
     /// <summary>
-    /// Тестовый дублёр (Fake) окружения для приемочных и модульных тестов.
+    /// Тестовый дублёр (Fake) окружения для приёмочных и модульных тестов.
     /// </summary>
     public class FakeEnvironment : IEnvironment
     {
